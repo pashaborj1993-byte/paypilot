@@ -1,6 +1,50 @@
 # PayPilot
 
-[Watch the three-minute demo](https://www.youtube.com/watch?v=5hz2C9kJWPw). Live app: [plaza-daisy-cliff-arrow.grok.me](https://plaza-daisy-cliff-arrow.grok.me).
+**Chat drafts an invoice. Nothing is recorded until you approve it.**
+
+PayPilot is an AI invoicing desk for freelancers. Type one sentence such as "Invoice Maya Chen for 6 hours of brand design at $140", and Grok drafts the invoice. A person approves it, PayPal opens the checkout, and only PayPal can mark the bill paid. The model never touches money.
+
+[![Watch the 3-minute demo](https://img.shields.io/badge/Watch-3--minute%20demo-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=5hz2C9kJWPw)
+[![Live app](https://img.shields.io/badge/Open-live%20app-0070BA?style=for-the-badge&logo=paypal&logoColor=white)](https://plaza-daisy-cliff-arrow.grok.me)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React%2019-20232A?logo=react&logoColor=61DAFB)
+![TanStack Start](https://img.shields.io/badge/TanStack%20Start-FF4154)
+![PostgreSQL](https://img.shields.io/badge/Postgres-4169E1?logo=postgresql&logoColor=white)
+![PayPal](https://img.shields.io/badge/PayPal%20Orders%20v2-003087?logo=paypal&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+| 1. Grok drafts from one sentence | 2. Approved: a PayPal checkout is opened |
+|---|---|
+| ![The chat turns a sentence into a draft invoice with Approve and Discard](public/media/02-draft.jpg) | ![After approval the bill is on the ledger with an Open in PayPal link](public/media/03-after-approve.jpg) |
+
+## Why it is built this way
+
+Letting an AI agent near payments is only safe if the agent cannot move money. PayPilot draws that line in code:
+
+| Step | Who decides |
+|---|---|
+| Draft the invoice, find the oldest unpaid bill | Grok (or a local parser with no API key) |
+| Record the bill and open a checkout | A signed-in person pressing **Approve** |
+| Mark the bill paid | PayPal, through a signature-verified webhook or an order status of `COMPLETED` |
+
+Other guards:
+
+- Every PayPal order is created with `PayPal-Request-Id` set to the bill's database id, so a retry never opens a second checkout.
+- Webhook calls are verified with PayPal's signature, and the webhook host comes from configuration, never from the request.
+- Each signed-in user gets 20 Grok calls per UTC day.
+- Teams: the owner can invite a teammate by email, and the invite never moves someone out of a team they already have.
+
+## Features
+
+- Chat-first invoicing with a live draft card (Approve or Discard)
+- Ledger with Download, Remind, Mark paid, Check PayPal and Cancel
+- Sign in with email and password, Google or X (Better Auth)
+- Shared team ledger with email invites
+- Automatic paid status from PayPal webhooks
+- Postgres in production (Neon), in-process PGlite for local development
+
+## Sign-in, teams and webhooks
 
 A freelancer says who to bill. Grok may draft the invoice and name the oldest unpaid bill. It cannot open a PayPal checkout until a person approves. PayPal, not the model, is what marks the bill paid.
 
@@ -58,4 +102,31 @@ To pay it, open the approval link and sign in as the **sandbox personal account*
 - PayPal Checkout Orders v2 (sandbox): create order, capture after the payer approves, read order status, delete and replace the webhook, verify webhook signatures.
 - Grok `grok-4.5` via `https://api.x.ai/v1/chat/completions`: turns one sentence into a draft and names the oldest unpaid bill. The open bills are read from the server, not from the browser. No sponsor tool is used. Sponsor tools are optional.
 
+## Project layout
 
+```
+src/lib/paypilot/agent.ts        Grok prompt and tool calls
+src/lib/paypilot/interpret.ts    local parser used when no API key is set
+src/lib/paypilot/policy.ts       what the model may and may not do
+src/lib/paypilot/paypal.server.ts  PayPal Orders v2 client
+src/lib/paypilot/webhook.ts      webhook signature verification
+src/lib/paypilot/ledger*.ts      bills, teams and status changes
+migrations/                      SQL schema, applied on build
+docs/test-shots/                 screenshots from the test run
+```
+
+## Tests
+
+```bash
+npm test          # unit tests for the ledger, money, matching, auth gate and scripts
+npm run typecheck
+npm run lint
+```
+
+## Author
+
+Built by **Pasha** ([@pashaborj1993-byte](https://github.com/pashaborj1993-byte)). I build AI agents, payment flows and automation that keep a human in control. Open to freelance work: reach out through my GitHub profile.
+
+## License
+
+[MIT](LICENSE)
